@@ -10,7 +10,7 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     geocoder_base_url: str = "https://nominatim.openstreetmap.org"
     router_base_url: str = "https://valhalla1.openstreetmap.de"
-    overpass_base_url: str = "https://overpass-api.de/api/interpreter"
+    overpass_base_url: str = "https://maps.vk.com/osm/tools/overpass/api/interpreter"
     wayfinder_user_agent: str = "Wayfinder/0.2 (development)"
     provider_timeout_seconds: float = 20.0
 
