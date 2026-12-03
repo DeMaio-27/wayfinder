@@ -1,6 +1,3 @@
-from datetime import datetime
-from math import ceil
-
 from app.providers.base import Geocoder, PlaceProvider, Router
 from app.schemas import (
     Coordinate, GeocodeResult, IsochroneRequest, PlaceResult,
@@ -41,24 +38,21 @@ class WayfinderService:
         )
         return_leg = None
         if request.round_trip:
-            # Calculate the return independently: it is not assumed to equal outbound.
+            # The return is calculated separately, not doubled from the outbound leg.
             return_leg = await self.router.route(
                 destination, origin, departure=None, avoid_tolls=request.avoid_tolls,
             )
-        total_distance = outbound.distance_km + (return_leg.distance_km if return_leg else 0)
-        total_duration = outbound.duration_seconds + (return_leg.duration_seconds if return_leg else 0)
         return RouteResponse(
-            outbound=outbound, return_leg=return_leg,
-            total_distance_km=total_distance,
-            total_duration_seconds=total_duration,
+            outbound=outbound,
+            return_leg=return_leg,
+            total_distance_km=outbound.distance_km + (return_leg.distance_km if return_leg else 0),
+            total_duration_seconds=outbound.duration_seconds + (return_leg.duration_seconds if return_leg else 0),
             departure=request.departure,
             traffic_status="provider_estimate",
         )
 
     async def search_places(self, request: PlaceSearchRequest) -> list[PlaceResult]:
         origin = await self.resolve(request.origin)
-        # A generous candidate radius avoids filtering by straight-line distance.
-        # Final inclusion and ranking use network travel time from the routing matrix.
         radius_m = min(50_000, max(5_000, request.max_minutes * 850))
         candidates = await self.places.search(origin, request.categories, radius_m)
         candidates = candidates[:100]
