@@ -64,7 +64,7 @@ input:focus{border-color:#d4ef76!important}
 .results-card{position:absolute;z-index:2;left:22px;bottom:35px;width:min(340px,calc(100% - 44px));background:#f8faf3;border:1px solid #d4dbd0;border-radius:10px;padding:14px;color:#243128;box-shadow:0 8px 30px #29372a20}
 .results-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:12px}
 .results-header span{font:8px 'DM Mono',monospace;color:#778477}
-.result-row{display:flex;align-items:center;gap:9px;padding:10px 0;border-bottom:1px solid #e4e9e0}
+.result-row{width:100%;display:flex;align-items:center;gap:9px;padding:10px 0;border:0;border-bottom:1px solid #e4e9e0;background:transparent;color:inherit;text-align:left;cursor:pointer}.result-row:hover,.result-row.selected{background:#edf3e5}.result-row:focus-visible{outline:2px solid #8eaa56;outline-offset:2px}.place-marker.selected{background:#d4ef76;color:#17231b;border-color:#263522;transform:scale(1.18)}.selected-place-details{display:grid;gap:5px;margin-top:10px;padding:10px;border:1px solid #d5dfc8;border-radius:7px;background:#eef3e7;color:#344333}.selected-place-details strong{font-size:11px}.selected-place-details span{font-size:9px;color:#667563}.selected-place-details button{justify-self:start;margin-top:3px;padding:5px 8px;border:1px solid #c7d4b8;border-radius:5px;background:#f8faf3;color:#43533e;font-size:9px;cursor:pointer}
 .result-icon{width:29px;height:29px;border-radius:7px;background:#e8efd9;display:grid;place-items:center;color:#47603e}
 .result-main{flex:1;display:grid;gap:3px}
 .result-main strong{font-size:10px}
