@@ -34,11 +34,6 @@ app.add_middleware(
 )
 
 
-@app.exception_handler(ProviderError)
-async def provider_error_handler(_, exc: ProviderError):
-    raise HTTPException(status_code=502, detail=str(exc))
-
-
 @app.get("/api/health", tags=["system"])
 async def health() -> dict[str, str]:
     return {"status": "ok", "service": "wayfinder-api"}
