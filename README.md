@@ -7,6 +7,17 @@ Wayfinder is a time-first geographic discovery and route-planning web applicatio
 [![CI](https://github.com/DeMaio-27/wayfinder/actions/workflows/ci.yml/badge.svg)](https://github.com/DeMaio-27/wayfinder/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
+## Application preview
+
+<p align="center">
+  <img src="docs/screenshots/explore.png" alt="Wayfinder Explore mode" width="32%" />
+  <img src="docs/screenshots/search.png" alt="Wayfinder Search mode" width="32%" />
+  <img src="docs/screenshots/directions.png" alt="Wayfinder Directions mode" width="32%" />
+</p>
+<p align="center">
+  <em>Explore reachable areas · Search places by travel time · Plan directions</em>
+</p>
+
 ## Overview
 
 Wayfinder combines a map interface with travel-time calculations to support three workflows:
