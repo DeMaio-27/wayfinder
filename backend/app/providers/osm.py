@@ -2,6 +2,7 @@ import asyncio
 from typing import Any
 
 import httpx
+import polyline
 
 from app.config import Settings
 from app.schemas import Coordinate, GeocodeResult, PlaceResult, RouteLeg
@@ -43,8 +44,7 @@ class NominatimGeocoder:
                 raise ProviderError("Geocoding provider is temporarily unavailable") from exc
         results = [
             GeocodeResult(
-                lat=float(item["lat"]),
-                lon=float(item["lon"]),
+                lat=float(item["lat"]), lon=float(item["lon"]),
                 label=item.get("display_name", query),
                 place_id=str(item.get("place_id", "")) or None,
                 category=item.get("type"),
@@ -60,10 +60,9 @@ class ValhallaRouter:
         self.client = client
         self.settings = settings
 
-    def _date_time(self, departure: str | None) -> dict[str, Any] | None:
-        if not departure:
-            return {"type": 0}
-        return {"type": 1, "value": departure}
+    @staticmethod
+    def _date_time(departure: str | None) -> dict[str, Any]:
+        return {"type": 1, "value": departure} if departure else {"type": 0}
 
     async def _post(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
         try:
@@ -74,14 +73,13 @@ class ValhallaRouter:
             )
             response.raise_for_status()
             return response.json()
-        except (httpx.HTTPError, ValueError) as exc:
+        except (httpx.HTTPError, ValueError, KeyError) as exc:
             raise ProviderError(f"Routing provider failed on {path}") from exc
 
     async def route(
         self, origin: Coordinate, destination: Coordinate, *,
         departure: str | None = None, avoid_tolls: bool = False,
     ) -> RouteLeg:
-        costing_options = {"auto": {"exclude_tolls": True}} if avoid_tolls else None
         payload: dict[str, Any] = {
             "locations": [
                 {"lat": origin.lat, "lon": origin.lon},
@@ -91,19 +89,17 @@ class ValhallaRouter:
             "units": "kilometers",
             "date_time": self._date_time(departure),
         }
-        if costing_options:
-            payload["costing_options"] = costing_options
+        if avoid_tolls:
+            payload["costing_options"] = {"auto": {"exclude_tolls": True}}
         data = await self._post("route", payload)
         trip = data["trip"]
         summary = trip["summary"]
-        shape = trip["legs"][0]["shape"]
-        import polyline
-        coordinates = [[lon, lat] for lat, lon in polyline.decode(shape, precision=6)]
+        coordinates = [[lon, lat] for lat, lon in polyline.decode(trip["legs"][0]["shape"], precision=6)]
         return RouteLeg(
             distance_km=float(summary["length"]),
             duration_seconds=float(summary["time"]),
             geometry={"type": "LineString", "coordinates": coordinates},
-            summary=trip.get("locations", [{}])[0].get("name"),
+            summary="Driving route",
         )
 
     async def matrix(
@@ -183,7 +179,7 @@ class OverpassPlaces:
         try:
             response = await self.client.post(
                 self.settings.overpass_base_url,
-                content={"data": query},
+                data={"data": query},
                 headers={"User-Agent": self.settings.wayfinder_user_agent},
             )
             response.raise_for_status()
@@ -194,13 +190,13 @@ class OverpassPlaces:
         results: list[PlaceResult] = []
         for element in elements[:300]:
             tags = element.get("tags", {})
-            lat = element.get("lat", element.get("center", {}).get("lat"))
-            lon = element.get("lon", element.get("center", {}).get("lon"))
+            center = element.get("center", {})
+            lat, lon = element.get("lat", center.get("lat")), element.get("lon", center.get("lon"))
             if lat is None or lon is None:
                 continue
             category = next((
-                category for category in valid
-                if any(tags.get(key) == value for key, value in CATEGORY_TAGS[category])
+                item for item in valid
+                if any(tags.get(key) == value for key, value in CATEGORY_TAGS[item])
             ), None)
             if category is None:
                 continue
@@ -208,16 +204,14 @@ class OverpassPlaces:
             if not name:
                 continue
             address_parts = [
-                tags.get("addr:street"),
-                tags.get("addr:housenumber"),
-                tags.get("addr:postcode"),
-                tags.get("addr:city"),
+                tags.get("addr:street"), tags.get("addr:housenumber"),
+                tags.get("addr:postcode"), tags.get("addr:city"),
             ]
-            address = " ".join(part for part in address_parts if part) or None
             results.append(PlaceResult(
                 lat=float(lat), lon=float(lon),
                 osm_type=element["type"], osm_id=int(element["id"]),
-                name=name, category=category, address=address,
+                name=name, category=category,
+                address=" ".join(part for part in address_parts if part) or None,
                 distance_km=0, duration_seconds=0,
                 opening_hours=tags.get("opening_hours"),
                 tags={str(k): str(v) for k, v in tags.items()},
