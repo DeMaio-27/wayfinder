@@ -7,14 +7,14 @@
 | Forward geocoding | `NominatimGeocoder` | Nominatim |
 | Route and matrix | `ValhallaRouter` | Valhalla |
 | Reachable areas | `ValhallaRouter.isochrone` | Valhalla |
-| POI discovery | `OverpassPlaces` | Overpass API |
+| POI discovery | `OverpassPlaces` | Overpass API (VK Maps instance) |
 
 The interfaces live in `backend/app/providers/base.py`; concrete adapters live in `backend/app/providers/osm.py`. The service layer consumes interfaces rather than vendor-specific response formats. Provider base URLs and the application User-Agent are configured in the backend environment.
 
 ## Important limits
 
 - The public Nominatim endpoint is not an autocomplete API. This application geocodes only after a user submits an action, serializes requests, caches repeated queries in-process and sends an identifying User-Agent. Its public service policy sets an absolute maximum of one request per second and asks apps to be able to switch providers. For a real public launch, use a contracted geocoder or operate an appropriately provisioned instance.
-- The public Overpass instances are shared community infrastructure. Queries are bounded by radius and result count; do not turn this into bulk extraction or high-frequency polling. For scale, use a commercial POI service or host an appropriately sized OSM-derived data service.
+- The configured Overpass endpoint is a public community service. It returned valid JSON during manual development testing, but shared instances can still be overloaded, rate-limited or unavailable. The adapter retries transient HTTP 429/502/503/504 responses and connection timeouts up to three attempts with exponential backoff. Keep queries bounded; for scale, use a commercial POI service or host an appropriately sized OSM-derived data service.
 - The FOSSGIS Valhalla demo service is for fair use and may be rate-limited. Its maintainers ask public apps to identify themselves with an `X-Client-Id` header. Use a self-hosted Valhalla deployment or contracted routing provider before production.
 - OpenStreetMap data is community-maintained. POI coverage, addresses and opening hours vary by place and may be incomplete.
 - Valhalla estimates are not a promise of live traffic. The UI explicitly avoids claiming live traffic. Scheduled departure support depends on the configured Valhalla graph and traffic/time-dependent data; treat it as an estimate.
