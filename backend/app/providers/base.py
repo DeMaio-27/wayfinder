@@ -18,6 +18,11 @@ class Router(Protocol):
         departure: str | None = None,
     ) -> list[tuple[float, float]]: ...
 
+    async def matrix_to(
+        self, origins: list[Coordinate], destination: Coordinate, *,
+        departure: str | None = None,
+    ) -> list[tuple[float, float]]: ...
+
     async def isochrone(
         self, origin: Coordinate, contours_minutes: list[int], *,
         departure: str | None = None,
