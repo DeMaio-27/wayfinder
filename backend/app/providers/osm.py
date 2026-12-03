@@ -1,0 +1,225 @@
+import asyncio
+from typing import Any
+
+import httpx
+
+from app.config import Settings
+from app.schemas import Coordinate, GeocodeResult, PlaceResult, RouteLeg
+
+
+class ProviderError(RuntimeError):
+    """Raised when an upstream geographic data provider fails."""
+
+
+class NominatimGeocoder:
+    def __init__(self, client: httpx.AsyncClient, settings: Settings):
+        self.client = client
+        self.settings = settings
+        self._lock = asyncio.Lock()
+        self._last_request = 0.0
+        self._cache: dict[str, list[GeocodeResult]] = {}
+
+    async def geocode(self, query: str) -> list[GeocodeResult]:
+        key = query.strip().casefold()
+        if not key:
+            return []
+        if key in self._cache:
+            return self._cache[key]
+        # Nominatim's public instance requires no more than one request/second.
+        async with self._lock:
+            loop = asyncio.get_running_loop()
+            wait = 1.05 - (loop.time() - self._last_request)
+            if wait > 0:
+                await asyncio.sleep(wait)
+            try:
+                response = await self.client.get(
+                    f"{self.settings.geocoder_base_url.rstrip('/')}/search",
+                    params={"q": query, "format": "jsonv2", "addressdetails": 1, "limit": 5},
+                    headers={"User-Agent": self.settings.wayfinder_user_agent},
+                )
+                response.raise_for_status()
+                self._last_request = loop.time()
+            except httpx.HTTPError as exc:
+                raise ProviderError("Geocoding provider is temporarily unavailable") from exc
+        results = [
+            GeocodeResult(
+                lat=float(item["lat"]),
+                lon=float(item["lon"]),
+                label=item.get("display_name", query),
+                place_id=str(item.get("place_id", "")) or None,
+                category=item.get("type"),
+            )
+            for item in response.json()
+        ]
+        self._cache[key] = results
+        return results
+
+
+class ValhallaRouter:
+    def __init__(self, client: httpx.AsyncClient, settings: Settings):
+        self.client = client
+        self.settings = settings
+
+    def _date_time(self, departure: str | None) -> dict[str, Any] | None:
+        if not departure:
+            return {"type": 0}
+        return {"type": 1, "value": departure}
+
+    async def _post(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
+        try:
+            response = await self.client.post(
+                f"{self.settings.router_base_url.rstrip('/')}/{path}",
+                json=payload,
+                headers={"X-Client-Id": "wayfinder"},
+            )
+            response.raise_for_status()
+            return response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise ProviderError(f"Routing provider failed on {path}") from exc
+
+    async def route(
+        self, origin: Coordinate, destination: Coordinate, *,
+        departure: str | None = None, avoid_tolls: bool = False,
+    ) -> RouteLeg:
+        costing_options = {"auto": {"exclude_tolls": True}} if avoid_tolls else None
+        payload: dict[str, Any] = {
+            "locations": [
+                {"lat": origin.lat, "lon": origin.lon},
+                {"lat": destination.lat, "lon": destination.lon},
+            ],
+            "costing": "auto",
+            "units": "kilometers",
+            "date_time": self._date_time(departure),
+        }
+        if costing_options:
+            payload["costing_options"] = costing_options
+        data = await self._post("route", payload)
+        trip = data["trip"]
+        summary = trip["summary"]
+        shape = trip["legs"][0]["shape"]
+        import polyline
+        coordinates = [[lon, lat] for lat, lon in polyline.decode(shape, precision=6)]
+        return RouteLeg(
+            distance_km=float(summary["length"]),
+            duration_seconds=float(summary["time"]),
+            geometry={"type": "LineString", "coordinates": coordinates},
+            summary=trip.get("locations", [{}])[0].get("name"),
+        )
+
+    async def matrix(
+        self, origin: Coordinate, destinations: list[Coordinate], *,
+        departure: str | None = None,
+    ) -> list[tuple[float, float]]:
+        if not destinations:
+            return []
+        payload = {
+            "sources": [{"lat": origin.lat, "lon": origin.lon}],
+            "targets": [{"lat": point.lat, "lon": point.lon} for point in destinations],
+            "costing": "auto",
+            "units": "kilometers",
+            "date_time": self._date_time(departure),
+        }
+        data = await self._post("sources_to_targets", payload)
+        results = []
+        for item in data["sources_to_targets"][0]:
+            if item.get("time") is None or item.get("distance") is None:
+                results.append((float("inf"), float("inf")))
+            else:
+                results.append((float(item["time"]), float(item["distance"])))
+        return results
+
+    async def isochrone(
+        self, origin: Coordinate, contours_minutes: list[int], *,
+        departure: str | None = None,
+    ) -> dict:
+        payload = {
+            "locations": [{"lat": origin.lat, "lon": origin.lon}],
+            "costing": "auto",
+            "polygons": True,
+            "denoise": 0.2,
+            "generalize": 50,
+            "contours": [{"time": value} for value in sorted(set(contours_minutes))],
+        }
+        if departure:
+            payload["date_time"] = self._date_time(departure)
+        return await self._post("isochrone", payload)
+
+
+CATEGORY_TAGS: dict[str, list[tuple[str, str]]] = {
+    "supermarkets": [("shop", "supermarket")],
+    "discount": [("shop", "discount")],
+    "restaurants": [("amenity", "restaurant"), ("amenity", "cafe")],
+    "fuel": [("amenity", "fuel")],
+    "pharmacies": [("amenity", "pharmacy")],
+    "parking": [("amenity", "parking")],
+    "malls": [("shop", "mall")],
+    "fastfood": [("amenity", "fast_food")],
+    "ev": [("amenity", "charging_station")],
+    "hospitals": [("amenity", "hospital")],
+    "post": [("amenity", "post_office")],
+    "banks": [("amenity", "bank")],
+    "attractions": [("tourism", "attraction"), ("tourism", "museum"), ("historic", "monument")],
+}
+
+
+class OverpassPlaces:
+    def __init__(self, client: httpx.AsyncClient, settings: Settings):
+        self.client = client
+        self.settings = settings
+
+    async def search(self, origin: Coordinate, categories: list[str], radius_m: int) -> list[PlaceResult]:
+        valid = [category for category in categories if category in CATEGORY_TAGS]
+        if not valid:
+            return []
+        selectors = []
+        for category in valid:
+            for key, value in CATEGORY_TAGS[category]:
+                selectors.extend([
+                    f'node(around:{radius_m},{origin.lat},{origin.lon})["{key}"="{value}"];',
+                    f'way(around:{radius_m},{origin.lat},{origin.lon})["{key}"="{value}"];',
+                    f'relation(around:{radius_m},{origin.lat},{origin.lon})["{key}"="{value}"];',
+                ])
+        query = "[out:json][timeout:18];(" + "".join(selectors) + ");out center tags;"
+        try:
+            response = await self.client.post(
+                self.settings.overpass_base_url,
+                content={"data": query},
+                headers={"User-Agent": self.settings.wayfinder_user_agent},
+            )
+            response.raise_for_status()
+            elements = response.json().get("elements", [])
+        except (httpx.HTTPError, ValueError) as exc:
+            raise ProviderError("Places provider is temporarily unavailable") from exc
+
+        results: list[PlaceResult] = []
+        for element in elements[:300]:
+            tags = element.get("tags", {})
+            lat = element.get("lat", element.get("center", {}).get("lat"))
+            lon = element.get("lon", element.get("center", {}).get("lon"))
+            if lat is None or lon is None:
+                continue
+            category = next((
+                category for category in valid
+                if any(tags.get(key) == value for key, value in CATEGORY_TAGS[category])
+            ), None)
+            if category is None:
+                continue
+            name = tags.get("name") or tags.get("brand") or tags.get("operator")
+            if not name:
+                continue
+            address_parts = [
+                tags.get("addr:street"),
+                tags.get("addr:housenumber"),
+                tags.get("addr:postcode"),
+                tags.get("addr:city"),
+            ]
+            address = " ".join(part for part in address_parts if part) or None
+            results.append(PlaceResult(
+                lat=float(lat), lon=float(lon),
+                osm_type=element["type"], osm_id=int(element["id"]),
+                name=name, category=category, address=address,
+                distance_km=0, duration_seconds=0,
+                opening_hours=tags.get("opening_hours"),
+                tags={str(k): str(v) for k, v in tags.items()},
+            ))
+        return results
