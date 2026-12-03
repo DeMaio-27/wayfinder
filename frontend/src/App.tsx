@@ -53,7 +53,7 @@ export default function App() {
       const point=await resolveOrigin();
       if(mode==="explore"){
         setPlaces([]);setDirections(null);
-        const contours=areaView==="bands"?Array.from(new Set([15,30,45,60].filter(v=>v<=budget).concat(budget))):[budget];
+        const contours=areaView==="bands"?Array.from(new Set([15,30,45,60].filter(v=>v<=budget).concat(budget).slice(-4))):[budget];
         const data=await getIsochrones({origin:point,contours_minutes:contours.length?contours:[budget],departure:departureValue});
         setIsochrone(data);setNotice("Reachable area calculated · provider estimate, not live traffic");
       } else if(mode==="search"){
