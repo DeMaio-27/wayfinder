@@ -53,7 +53,7 @@ export default function App() {
       const point=await resolveOrigin();
       if(mode==="explore"){
         setPlaces([]);setDirections(null);
-        const contours=areaView==="bands"?[15,30,45,60].filter(v=>v<=budget):[budget];
+        const contours=areaView==="bands"?Array.from(new Set([15,30,45,60].filter(v=>v<=budget).concat(budget))):[budget];
         const data=await getIsochrones({origin:point,contours_minutes:contours.length?contours:[budget],departure:departureValue});
         setIsochrone(data);setNotice("Reachable area calculated · provider estimate, not live traffic");
       } else if(mode==="search"){
@@ -102,7 +102,7 @@ export default function App() {
       </aside>
       <section className="map-panel" aria-label="Interactive map">
         <div className="map-topline"><div><span className="live-pill"><span/> CONNECTED</span><span className="map-caption">{mode==="explore"?"Reachable area":mode==="search"?"Places by travel time":"Route preview"}</span></div><button className="map-action" onClick={()=>{setOrigin("Rome, Italy");setOriginPoint(rome);setIsochrone(null);setPlaces([]);setDirections(null);}}>Reset view ↗</button></div>
-        <Map initialViewState={{longitude:rome.lon,latitude:rome.lat,zoom:11}} mapStyle="https://demotiles.maplibre.org/style.json" style={{width:"100%",height:"100%"}}>
+        <Map key={`${originPoint.lat}-${originPoint.lon}`} initialViewState={{longitude:originPoint.lon,latitude:originPoint.lat,zoom:11}} mapStyle="https://demotiles.maplibre.org/style.json" style={{width:"100%",height:"100%"}}>
           <NavigationControl position="bottom-right"/>
           <Marker longitude={originPoint.lon} latitude={originPoint.lat} anchor="bottom"><div className="origin-marker"><span/></div></Marker>
           {isochrone&&<Source id="reachable-area" type="geojson" data={isochrone}><Layer id="isochrone-fill" type="fill" paint={{"fill-color":"#9ac65b","fill-opacity":0.22}}/><Layer id="isochrone-outline" type="line" paint={{"line-color":"#547c37","line-width":2,"line-opacity":0.85}}/></Source>}
@@ -110,11 +110,11 @@ export default function App() {
           {mode==="search"&&shownPlaces.map(p=><Marker key={`${p.osm_type}-${p.osm_id}`} longitude={p.lon} latitude={p.lat} anchor="bottom"><div className="place-marker"><span>{mins(p.duration_seconds)}′</span></div></Marker>)}
         </Map>
         <div className="map-overlay map-overlay-top"><div className="overlay-heading">{mode==="explore"?"Reachable in":mode==="search"?"Visible categories":"Route estimate"}</div>
-          {mode==="explore"?<div className="time-legend">{(areaView==="bands"?[15,30,45,60].filter(v=>v<=budget):[budget]).map((v,i)=><div key={v}><i className={`legend-swatch swatch-${i}`}/>{v} min</div>)}</div>
+          {mode==="explore"?<div className="time-legend">{(areaView==="bands"?Array.from(new Set([15,30,45,60].filter(v=>v<=budget).concat(budget))):[budget]).map((v,i)=><div key={v}><i className={`legend-swatch swatch-${i}`}/>{v} min</div>)}</div>
           :mode==="search"?<div className="category-visibility">{selected.map(id=><label key={id}><input type="checkbox" checked={visible.includes(id)} onChange={()=>setVisible(current=>current.includes(id)?current.filter(v=>v!==id):[...current,id])}/>{labels[id]}</label>)}</div>
           :directions?<div className="route-stats"><strong>{mins(directions.total_duration_seconds)} min</strong><span>{km(directions.total_distance_km)}</span><small>Estimated · no live traffic</small></div>:<div className="overlay-result-count">Enter a destination to calculate</div>}
         </div>
-        {mode==="search"&&places.length>0&&<div className="results-card"><div className="results-header"><strong>Places within {budget} min</strong><span>{places.length} RESULTS</span></div>{shownPlaces.map(p=><div className="result-row" key={`${p.osm_type}-${p.osm_id}`}><div className="result-icon">⌖</div><div className="result-main"><strong>{p.name}</strong><span>{labels[p.category]??p.category} · {p.address??km(p.distance_km)}</span></div><b>{mins(p.duration_seconds)} min</b></div>)}{shownPlaces.length===0&&<p className="demo-disclaimer">No visible places. Turn on a category layer.</p>}<p className="demo-disclaimer">Coverage and opening hours depend on OpenStreetMap data.</p></div>}
+        {mode==="search"&&places.length>0&&<div className="results-card"><div className="results-header"><strong>Places within {budget} min</strong><span>{places.length} RESULTS</span></div>{shownPlaces.map(p=><div className="result-row" key={`${p.osm_type}-${p.osm_id}`}><div className="result-icon">⌖</div><div className="result-main"><strong>{p.name}</strong><span>{labels[p.category]??p.category} · {p.opening_hours??p.address??km(p.distance_km)}</span></div><b>{mins(p.duration_seconds)} min</b></div>)}{shownPlaces.length===0&&<p className="demo-disclaimer">No visible places. Turn on a category layer.</p>}<p className="demo-disclaimer">Coverage and opening hours depend on OpenStreetMap data.</p></div>}
         {mode==="directions"&&directions&&<div className="results-card"><div className="results-header"><strong>Journey summary</strong><span>VALHALLA</span></div><div className="result-row"><div className="result-icon">↗</div><div className="result-main"><strong>Outbound</strong><span>{km(directions.outbound.distance_km)}</span></div><b>{mins(directions.outbound.duration_seconds)} min</b></div>{directions.return_leg&&<div className="result-row"><div className="result-icon">↙</div><div className="result-main"><strong>Return</strong><span>{km(directions.return_leg.distance_km)}</span></div><b>{mins(directions.return_leg.duration_seconds)} min</b></div>}<p className="demo-disclaimer">Estimated route. No live traffic is supplied by this provider.</p></div>}
         <div className="map-bottom-note">© OpenStreetMap contributors · MapLibre demo tiles</div>
       </section>
