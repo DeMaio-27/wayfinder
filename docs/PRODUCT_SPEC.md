@@ -2,57 +2,69 @@
 
 ## Product concept
 
-Wayfinder is a time-first geographic discovery and route-planning tool. Its central question is: **what places or destinations can I reach within a time budget?**
+Wayfinder is a time-first geographic discovery and route-planning tool. Its central question is: **what places or destinations can I reach within a given travel-time budget?**
 
-## MVP experiences
+This document distinguishes the current implementation from planned product direction.
+
+## Implemented MVP
 
 ### Explore
-- Input: origin, departure choice, maximum travel-time budget.
+
+- Input: origin, departure choice and maximum travel-time budget.
 - Display: reachable geographic area only; no POI markers.
-- Two user-selectable representations: cumulative area or travel-time bands (for example 15, 30, 45, 60 minutes).
-- Travel-time polygons depend on provider support and are not guaranteed to be exact.
+- Two representations: cumulative area or travel-time bands.
+- Current public Valhalla endpoint supports Explore contours up to 60 minutes; the application caps larger requests to that limit.
+- Results are provider-generated estimates, not guaranteed traffic-aware travel times.
 
 ### Search
+
 - Input: origin, travel-time limit and one or more categories.
-- Current category set: supermarkets, discount stores, restaurants, fuel stations, pharmacies, parking, shopping centres, fast food, EV charging, hospitals, post offices, banks and tourist attractions.
-- Up to 10 results **per category**, sorted by travel time ascending.
+- Current categories: supermarkets, discount stores, restaurants, fuel stations, pharmacies, parking, shopping centres, fast food, EV charging, hospitals, post offices, banks and tourist attractions.
+- Up to 10 results per selected category, ordered by estimated route time.
 - Category layers can be toggled without repeating the search.
-- A place detail should show name, category, travel time, distance, address, opening hours when reliable, and a directions action.
+- Results can be selected from either the list or map markers.
+- Place details include available name, category, estimated travel time, distance, address and opening-hours data.
+- A selected place can be passed to Directions using its coordinates.
 - Provider coverage is not exhaustive and varies by location.
 
 ### Directions
-- Input: origin and one or more destinations.
-- Show route, duration and distance; alternatives when supported.
-- Compare multiple destinations.
-- Support one-way and round-trip requests.
+
+- Input: one origin and one destination.
+- Displays route geometry, estimated duration and distance.
+- Supports one-way and round-trip requests.
+- Round trips are calculated as separate outbound and return legs.
+- Supports the provider's avoid-tolls routing option.
+- Does not currently compare multiple destinations.
 
 ## Shared controls
 
-- Origin: typed address/place, device location, or map selection.
-- Departure: depart now or scheduled departure.
-- Trip: one-way or round trip.
-- Routing preferences when supported: avoid highways, toll roads, etc.
-- Opening status at arrival may be shown only when reliable opening-hours and arrival-time data are available.
+- Origin: typed place/address or browser geolocation.
+- Departure: leave now or provide a scheduled departure.
+- Trip type: one-way or round trip in Search and Directions.
+- Opening-hours information is displayed when present in the source data; it is not a guaranteed open-at-arrival calculation.
+
+## Planned capabilities
+
+The following are product directions, not current implementation claims:
+
+- Map-click origin selection.
+- Multi-destination comparison in Directions.
+- Traffic-aware routing with a provider that explicitly supports live traffic.
+- Reliable opening-status evaluation at arrival time.
+- User accounts and cloud-saved searches.
+- Production-grade provider infrastructure and deployment.
 
 ## Time and routing rules
 
-- Immediate departures may use live traffic when the provider supports it.
-- Future departures must be labelled as forecasts/estimates and reflect provider limitations.
-- Round trips must be evaluated as separate outbound and return legs under their respective conditions. Do not simply double the outbound duration or assume an equal split of the total budget.
+- Travel time is the primary ranking metric for Search.
 - A result limit of 10 applies separately to each selected category.
-- Sort place results by travel time, not straight-line distance.
+- Round trips use separate outbound and return calculations; the return is not inferred by doubling the outbound duration.
+- Missing provider data remains unknown rather than being fabricated.
+- Traffic-aware claims must only be made after integrating and validating a traffic-capable provider.
 
-## Explicit non-goals for the first thin slice
+## Current non-goals
 
-- User authentication and cloud sync.
 - Turn-by-turn navigation.
 - Guaranteed complete POI inventory.
-- Claims of traffic-aware estimates before a traffic-capable provider is integrated.
-
-## Acceptance criteria for the initial UI
-
-- User can switch between Explore, Search and Directions.
-- User can enter an origin and time budget.
-- User can switch between cumulative-area and time-band Explore views.
-- User can select multiple Search categories and toggle category visibility.
-- UI clearly communicates that map and data are currently demonstrative.
+- Guaranteed live-traffic or future traffic predictions.
+- User authentication and cloud synchronization.
