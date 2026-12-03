@@ -56,16 +56,21 @@ class WayfinderService:
         radius_m = min(50_000, max(5_000, request.max_minutes * 850))
         candidates = await self.places.search(origin, request.categories, radius_m)
         candidates = candidates[:100]
-        matrix = await self.router.matrix(
-            origin, [Coordinate(lat=item.lat, lon=item.lon) for item in candidates],
-            departure=request.departure.isoformat() if request.departure else None,
+        candidate_points = [Coordinate(lat=item.lat, lon=item.lon) for item in candidates]
+        departure = request.departure.isoformat() if request.departure else None
+        matrix = await self.router.matrix(origin, candidate_points, departure=departure)
+        return_matrix = (
+            await self.router.matrix_to(candidate_points, origin, departure=None)
+            if request.round_trip else [(0.0, 0.0)] * len(candidates)
         )
         ranked: dict[str, list[PlaceResult]] = {category: [] for category in request.categories}
-        for place, (duration, distance) in zip(candidates, matrix):
-            if duration == float("inf") or duration > request.max_minutes * 60:
+        for place, (duration, distance), (return_duration, return_distance) in zip(candidates, matrix, return_matrix):
+            total_duration = duration + return_duration
+            total_distance = distance + return_distance
+            if duration == float("inf") or return_duration == float("inf") or total_duration > request.max_minutes * 60:
                 continue
-            place.duration_seconds = duration
-            place.distance_km = distance
+            place.duration_seconds = total_duration
+            place.distance_km = total_distance
             ranked.setdefault(place.category, []).append(place)
         output = []
         for category in request.categories:
