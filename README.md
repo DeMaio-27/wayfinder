@@ -2,79 +2,153 @@
 
 **Find what fits your time.**
 
-Wayfinder is a time-first geographic discovery and route-planning application. Instead of asking only "what is nearby?", it helps answer "what can I reach within the time I have?"
+Wayfinder is a time-first geographic discovery and route-planning web application. Instead of asking only *“what is nearby?”*, it helps answer *“what can I reach within the time I have?”*
 
-## MVP capabilities
+[![CI](https://github.com/DeMaio-27/wayfinder/actions/workflows/ci.yml/badge.svg)](https://github.com/DeMaio-27/wayfinder/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-- **Explore** reachable geographic areas by travel-time bands or a single maximum-time area.
-- **Search** places by one or more categories, ranked by estimated travel time (up to 10 results per category).
-- **Directions** between an origin and one or more destinations, with route and travel-time comparison.
-- Immediate and scheduled departures, one-way and round-trip planning.
-- Optional account and saved searches (planned).
+## Overview
 
-## Repository layout
+Wayfinder combines a map interface with travel-time calculations to support three workflows:
 
-```text
-backend/   FastAPI application and provider abstractions
-frontend/  React + TypeScript + Vite client
-docs/      Product and technical documentation
+| Mode | What it does | Current status |
+|---|---|---|
+| **Explore** | Displays reachable geographic areas as travel-time bands or a cumulative area | Implemented; public isochrone provider currently limited to 60 minutes |
+| **Search** | Finds nearby places across selected categories, ranks them by estimated route time and displays selectable map markers | Implemented; up to 10 results per category |
+| **Directions** | Calculates a route between an origin and a destination, with one-way or round-trip summaries | Implemented; one destination per request |
+
+The interface supports typed origins, browser geolocation, scheduled departure input, category visibility toggles and a Search-to-Directions workflow.
+
+## Technology stack
+
+- **Frontend:** React, TypeScript, Vite
+- **Maps:** MapLibre GL JS, OpenFreeMap
+- **Backend:** Python, FastAPI, Pydantic
+- **Geocoding:** OpenStreetMap Nominatim
+- **Routing and isochrones:** Valhalla
+- **Points of interest:** Overpass API
+- **Automation:** GitHub Actions
+
+## Architecture
+
+The frontend communicates with the FastAPI application. Provider-specific integrations are isolated behind backend interfaces, keeping the service layer independent from individual geographic data providers.
+
+```mermaid
+flowchart LR
+    U[React + MapLibre UI] --> API[FastAPI]
+    API --> S[Wayfinder service]
+    S --> G[Geocoder interface]
+    S --> R[Router interface]
+    S --> P[Places interface]
+    G --> N[Nominatim]
+    R --> V[Valhalla]
+    P --> O[Overpass API]
+    U --> M[OpenFreeMap tiles]
 ```
 
 ## Getting started
 
-### Requirements
+### Prerequisites
 
-- Python 3.11+
-- Node.js 20+
+- Python 3.11 or later
+- Node.js 20 or later
 - npm
 
-### Backend
+### 1. Start the backend
+
+From the repository root:
 
 ```bash
 cd backend
 python -m venv .venv
-# Windows: .venv\Scripts\activate
-# macOS/Linux: source .venv/bin/activate
+```
+
+Activate the virtual environment:
+
+```bash
+# Windows PowerShell
+.venv\Scripts\Activate.ps1
+
+# Windows Command Prompt
+.venv\Scripts\activate.bat
+
+# macOS / Linux
+source .venv/bin/activate
+```
+
+Install dependencies and configure environment variables:
+
+```bash
 pip install -r requirements.txt
-cp .env.example .env
+```
+
+Copy `backend/.env.example` to `backend/.env` and adjust values only if needed. Then run:
+
+```bash
 uvicorn app.main:app --reload
 ```
 
-The API is available at http://127.0.0.1:8000. Interactive API docs: http://127.0.0.1:8000/docs.
+The API is available at [http://127.0.0.1:8000](http://127.0.0.1:8000). Interactive API documentation is available at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
 
-### Frontend
+### 2. Start the frontend
 
-In a second terminal:
+Open a second terminal from the repository root:
 
 ```bash
 cd frontend
 npm install
-cp .env.example .env
+```
+
+Copy `frontend/.env.example` to `frontend/.env`, then run:
+
+```bash
 npm run dev
 ```
 
-Vite prints the local development URL (normally http://localhost:5173).
+Open the local URL printed by Vite (normally [http://localhost:5173](http://localhost:5173)).
 
-## Current implementation status
+## API
 
-The current app is connected to provider adapters:
-- Geocoding: Nominatim
-- Routing, route matrix and isochrones: Valhalla
-- POI discovery: Overpass API
-- Map rendering: MapLibre GL
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/health` | Basic API health response |
+| GET | `/api/config` | Public application/provider configuration |
+| GET | `/api/geocode?q=...` | Forward geocoding |
+| POST | `/api/isochrones` | Reachable-area polygons |
+| POST | `/api/places/search` | Category-based place discovery |
+| POST | `/api/directions` | Route calculation |
 
-These are community-operated OSM services for development and evaluation, not a production SLA. They do not provide Wayfinder with guaranteed live-traffic routing. Results are provider estimates, POI coverage is incomplete, and opening-hours data may be absent or stale. See [provider notes](docs/PROVIDERS.md).
+## Engineering highlights
 
-Provider credentials belong in backend environment variables only. Never commit real API keys.
+- Provider adapter interfaces for geocoding, routing, route matrices, isochrones and POI search.
+- Travel-time ranking based on route matrix results rather than straight-line distance.
+- Separate outbound and return calculations for round trips.
+- Bounded POI result counts and category interleaving before route-matrix evaluation.
+- Nominatim request serialization and in-process caching to respect public endpoint usage limits.
+- Retry handling for transient Overpass errors.
+- Environment-based provider configuration and backend-only provider requests.
+- CI workflow that builds the frontend and checks Python compilation and FastAPI import.
 
-## Development principles
+## Current limitations
 
-- Keep provider-specific code behind adapters.
-- Treat travel time as the primary ranking metric.
-- Label estimates and data freshness honestly.
-- Do not claim POI coverage is exhaustive; it depends on provider coverage and licensing.
-- Keep secrets out of the frontend bundle and Git history.
+Wayfinder is a portfolio project and development prototype, not a production navigation service.
+
+- Public community provider instances may be rate-limited, unavailable or changed without notice.
+- Routing results are provider estimates. **Live traffic is not guaranteed or currently provided.**
+- Scheduled departure results depend on upstream provider capabilities and available time-dependent data.
+- Explore is currently capped at 60 minutes by the configured public Valhalla instance.
+- POI coverage, addresses and opening hours depend on OpenStreetMap data and may be incomplete.
+- Directions currently handles one destination per request; multi-destination comparison is not implemented.
+- Authentication, cloud-saved searches, automated integration tests and production deployment are not implemented.
+
+See [provider notes](docs/PROVIDERS.md) for operational constraints and [technical decisions](docs/TECHNICAL_DECISIONS.md) for design rationale.
+
+## Project documentation
+
+- [Product specification](docs/PRODUCT_SPEC.md)
+- [Provider adapters and limitations](docs/PROVIDERS.md)
+- [Technical decisions](docs/TECHNICAL_DECISIONS.md)
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+This project is released under the [MIT License](LICENSE).
