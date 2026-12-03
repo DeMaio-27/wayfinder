@@ -24,8 +24,11 @@ class WayfinderService:
 
     async def isochrone(self, request: IsochroneRequest) -> dict:
         origin = await self.resolve(request.origin)
+        # The public Valhalla instance rejects contours above 60 minutes.
+        # Keep the API resilient by limiting Explore coverage to its supported range.
+        contours = sorted({min(value, 60) for value in request.contours_minutes})
         return await self.router.isochrone(
-            origin, request.contours_minutes,
+            origin, contours,
             departure=request.departure.isoformat() if request.departure else None,
         )
 
