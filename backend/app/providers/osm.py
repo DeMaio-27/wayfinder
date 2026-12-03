@@ -182,6 +182,9 @@ CATEGORY_TAGS: dict[str, list[tuple[str, str]]] = {
 
 
 class OverpassPlaces:
+    RETRYABLE_STATUS_CODES = {429, 502, 503, 504}
+    MAX_ATTEMPTS = 3
+
     def __init__(self, client: httpx.AsyncClient, settings: Settings):
         self.client = client
         self.settings = settings
@@ -200,13 +203,35 @@ class OverpassPlaces:
                 ])
         query = "[out:json][timeout:18];(" + "".join(selectors) + ");out center tags;"
         try:
-            response = await self.client.post(
-                self.settings.overpass_base_url,
-                data={"data": query},
-                headers={"User-Agent": self.settings.wayfinder_user_agent},
-            )
-            response.raise_for_status()
-            elements = response.json().get("elements", [])
+            elements = None
+            for attempt in range(self.MAX_ATTEMPTS):
+                try:
+                    response = await self.client.post(
+                        self.settings.overpass_base_url,
+                        data={"data": query},
+                        headers={"User-Agent": self.settings.wayfinder_user_agent},
+                    )
+                except (httpx.TimeoutException, httpx.ConnectError):
+                    if attempt == self.MAX_ATTEMPTS - 1:
+                        raise
+                    await asyncio.sleep(2 ** attempt)
+                    continue
+
+                if response.status_code in self.RETRYABLE_STATUS_CODES and attempt < self.MAX_ATTEMPTS - 1:
+                    retry_after = response.headers.get("Retry-After")
+                    try:
+                        delay = float(retry_after) if retry_after else 2 ** attempt
+                    except ValueError:
+                        delay = 2 ** attempt
+                    await asyncio.sleep(min(delay, 8))
+                    continue
+
+                response.raise_for_status()
+                elements = response.json().get("elements", [])
+                break
+
+            if elements is None:
+                raise ProviderError("Places provider is temporarily unavailable")
         except (httpx.HTTPError, ValueError) as exc:
             raise ProviderError("Places provider is temporarily unavailable") from exc
 
