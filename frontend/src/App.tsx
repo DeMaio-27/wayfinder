@@ -55,9 +55,10 @@ export default function App() {
       const point=await resolveOrigin();
       if(mode==="explore"){
         setPlaces([]);setDirections(null);
-        const contours=areaView==="bands"?Array.from(new Set([15,30,45,60].filter(v=>v<=budget).concat(budget).slice(-4))):[budget];
-        const data=await getIsochrones({origin:point,contours_minutes:contours.length?contours:[budget],departure:departureValue});
-        setIsochrone(data);setNotice("Reachable area calculated · provider estimate, not live traffic");
+        const exploreBudget=Math.min(budget,60);
+        const contours=areaView==="bands"?Array.from(new Set([15,30,45,60].filter(v=>v<=exploreBudget).concat(exploreBudget).slice(-4))):[exploreBudget];
+        const data=await getIsochrones({origin:point,contours_minutes:contours.length?contours:[exploreBudget],departure:departureValue});
+        setIsochrone(data);setNotice(budget>60?"Reachable area shown up to 60 min · public provider limit":"Reachable area calculated · provider estimate, not live traffic");
       } else if(mode==="search"){
         if(!selected.length)throw new Error("Select at least one place category.");
         setIsochrone(null);setDirections(null);setSelectedPlace(null);
@@ -92,7 +93,7 @@ export default function App() {
         <nav className="mode-tabs">{(["explore","search","directions"] as Mode[]).map(item=><button key={item} className={mode===item?"mode-tab active":"mode-tab"} onClick={()=>setMode(item)}>{item==="explore"?"Explore":item==="search"?"Search":"Directions"}</button>)}</nav>
         <div className="field-block"><label htmlFor="origin">STARTING POINT</label><div className="input-with-action"><input id="origin" value={origin} onChange={e=>setOrigin(e.target.value)} placeholder="Enter a place or address"/><button className="icon-button" onClick={locateMe} title="Use my location">◎</button></div></div>
         {mode==="directions"&&<div className="field-block"><label htmlFor="destination">DESTINATION</label><input id="destination" value={destination} onChange={e=>setDestination(e.target.value)} placeholder="Where do you want to go?"/></div>}
-        <div className="field-block"><div className="label-row"><label htmlFor="time-budget">TIME BUDGET</label><strong>{budget} min</strong></div><input id="time-budget" className="range" type="range" min="5" max="120" step="5" value={budget} onChange={e=>setBudget(Number(e.target.value))}/><div className="range-labels"><span>5 min</span><span>2 hours</span></div></div>
+        <div className="field-block"><div className="label-row"><label htmlFor="time-budget">TIME BUDGET</label><strong>{budget} min</strong></div><input id="time-budget" className="range" type="range" min="5" max="120" step="5" value={budget} onChange={e=>setBudget(Number(e.target.value))}/><div className="range-labels"><span>5 min</span><span>2 hours</span></div>{mode==="explore"&&budget>60&&<div className="small-note">Public routing provider currently supports reachable-area calculations up to 60 min. The map will show coverage up to 60 min.</div>}</div>
         <div className="field-block"><label>DEPARTURE</label><div className="choice-row"><button className={departure==="now"?"choice active":"choice"} onClick={()=>setDeparture("now")}>↗ Leave now</button><button className={departure==="scheduled"?"choice active":"choice"} onClick={()=>setDeparture("scheduled")}>◷ Schedule</button></div>{departure==="scheduled"&&<input className="schedule-input" type="datetime-local" value={scheduledAt} onChange={e=>setScheduledAt(e.target.value)}/>}</div>
         {mode !== "explore" && <div className="field-block"><label>TRIP TYPE</label><div className="choice-row"><button className={!roundTrip?"choice active":"choice"} onClick={()=>setRoundTrip(false)}>One way</button><button className={roundTrip?"choice active":"choice"} onClick={()=>setRoundTrip(true)}>↔ Round trip</button></div></div>}
         {mode==="explore"&&<div className="field-block"><label>AREA DISPLAY</label><div className="choice-row"><button className={areaView==="bands"?"choice active":"choice"} onClick={()=>setAreaView("bands")}>Time bands</button><button className={areaView==="total"?"choice active":"choice"} onClick={()=>setAreaView("total")}>Total area</button></div></div>}
@@ -112,7 +113,7 @@ export default function App() {
           {mode==="search"&&shownPlaces.map(p=><Marker key={`${p.osm_type}-${p.osm_id}`} longitude={p.lon} latitude={p.lat} anchor="bottom"><div className={selectedPlace?.osm_type===p.osm_type&&selectedPlace?.osm_id===p.osm_id?"place-marker selected":"place-marker"}><span>{mins(p.duration_seconds)}′</span></div></Marker>)}
         </Map>
         <div className="map-overlay map-overlay-top"><div className="overlay-heading">{mode==="explore"?"Reachable in":mode==="search"?"Visible categories":"Route estimate"}</div>
-          {mode==="explore"?<div className="time-legend">{(areaView==="bands"?Array.from(new Set([15,30,45,60].filter(v=>v<=budget).concat(budget))):[budget]).map((v,i)=><div key={v}><i className={`legend-swatch swatch-${i}`}/>{v} min</div>)}</div>
+          {mode==="explore"?<div className="time-legend">{(areaView==="bands"?Array.from(new Set([15,30,45,60].filter(v=>v<=Math.min(budget,60)).concat(Math.min(budget,60)))):[Math.min(budget,60)]).map((v,i)=><div key={v}><i className={`legend-swatch swatch-${i}`}/>{v} min</div>)}</div>
           :mode==="search"?<div className="category-visibility">{selected.map(id=><label key={id}><input type="checkbox" checked={visible.includes(id)} onChange={()=>setVisible(current=>current.includes(id)?current.filter(v=>v!==id):[...current,id])}/>{labels[id]}</label>)}</div>
           :directions?<div className="route-stats"><strong>{mins(directions.total_duration_seconds)} min</strong><span>{km(directions.total_distance_km)}</span><small>Estimated · no live traffic</small></div>:<div className="overlay-result-count">Enter a destination to calculate</div>}
         </div>
