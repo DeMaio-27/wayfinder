@@ -11,5 +11,5 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 export const geocode = (query: string) => request<GeocodeResult[]>(`/api/geocode?q=${encodeURIComponent(query)}`);
 export const getIsochrones = (payload: { origin: string | Coordinate; contours_minutes: number[]; departure?: string }) => request<any>("/api/isochrones", { method: "POST", body: JSON.stringify(payload) });
-export const searchPlaces = (payload: { origin: string | Coordinate; categories: string[]; max_minutes: number; departure?: string; limit_per_category: number }) => request<Place[]>("/api/places/search", { method: "POST", body: JSON.stringify(payload) });
+export const searchPlaces = (payload: { origin: string | Coordinate; categories: string[]; max_minutes: number; departure?: string; limit_per_category: number; round_trip: boolean }) => request<Place[]>("/api/places/search", { method: "POST", body: JSON.stringify(payload) });
 export const getDirections = (payload: { origin: string | Coordinate; destination: string | Coordinate; departure?: string; round_trip: boolean; avoid_tolls: boolean }) => request<Directions>("/api/directions", { method: "POST", body: JSON.stringify(payload) });
