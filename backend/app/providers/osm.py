@@ -124,6 +124,29 @@ class ValhallaRouter:
                 results.append((float(item["time"]), float(item["distance"])))
         return results
 
+    async def matrix_to(
+        self, origins: list[Coordinate], destination: Coordinate, *,
+        departure: str | None = None,
+    ) -> list[tuple[float, float]]:
+        if not origins:
+            return []
+        payload = {
+            "sources": [{"lat": point.lat, "lon": point.lon} for point in origins],
+            "targets": [{"lat": destination.lat, "lon": destination.lon}],
+            "costing": "auto",
+            "units": "kilometers",
+            "date_time": self._date_time(departure),
+        }
+        data = await self._post("sources_to_targets", payload)
+        results = []
+        for row in data["sources_to_targets"]:
+            item = row[0]
+            if item.get("time") is None or item.get("distance") is None:
+                results.append((float("inf"), float("inf")))
+            else:
+                results.append((float(item["time"]), float(item["distance"])))
+        return results
+
     async def isochrone(
         self, origin: Coordinate, contours_minutes: list[int], *,
         departure: str | None = None,
