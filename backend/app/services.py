@@ -54,8 +54,26 @@ class WayfinderService:
     async def search_places(self, request: PlaceSearchRequest) -> list[PlaceResult]:
         origin = await self.resolve(request.origin)
         radius_m = min(50_000, max(5_000, request.max_minutes * 850))
-        candidates = await self.places.search(origin, request.categories, radius_m)
-        candidates = candidates[:100]
+        raw_candidates = await self.places.search(origin, request.categories, radius_m)
+        # Interleave categories before the matrix call so dense categories cannot
+        # consume the entire candidate budget and starve the others.
+        buckets = {
+            category: [place for place in raw_candidates if place.category == category]
+            for category in request.categories
+        }
+        candidates = []
+        depth = 0
+        while len(candidates) < 100:
+            added = False
+            for category in request.categories:
+                if depth < len(buckets[category]):
+                    candidates.append(buckets[category][depth])
+                    added = True
+                    if len(candidates) == 100:
+                        break
+            if not added:
+                break
+            depth += 1
         candidate_points = [Coordinate(lat=item.lat, lon=item.lon) for item in candidates]
         departure = request.departure.isoformat() if request.departure else None
         matrix = await self.router.matrix(origin, candidate_points, departure=departure)
