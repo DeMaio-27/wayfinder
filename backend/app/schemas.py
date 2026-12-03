@@ -55,6 +55,7 @@ class PlaceSearchRequest(BaseModel):
     max_minutes: int = Field(default=30, ge=1, le=120)
     departure: datetime | None = None
     limit_per_category: int = Field(default=10, ge=1, le=10)
+    round_trip: bool = False
 
 
 class PlaceResult(Coordinate):
