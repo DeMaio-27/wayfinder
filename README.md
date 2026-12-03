@@ -57,7 +57,13 @@ Vite prints the local development URL (normally http://localhost:5173).
 
 ## Current implementation status
 
-The first commit establishes the application structure and a working UI shell. The map uses a public demo style for development, and the place/route calculations are not yet connected to a production provider. Results must not be interpreted as live navigation data.
+The current app is connected to provider adapters:
+- Geocoding: Nominatim
+- Routing, route matrix and isochrones: Valhalla
+- POI discovery: Overpass API
+- Map rendering: MapLibre GL
+
+These are community-operated OSM services for development and evaluation, not a production SLA. They do not provide Wayfinder with guaranteed live-traffic routing. Results are provider estimates, POI coverage is incomplete, and opening-hours data may be absent or stale. See [provider notes](docs/PROVIDERS.md).
 
 Provider credentials belong in backend environment variables only. Never commit real API keys.
 
