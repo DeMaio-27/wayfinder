@@ -39,18 +39,22 @@ class NominatimGeocoder:
                     headers={"User-Agent": self.settings.wayfinder_user_agent},
                 )
                 response.raise_for_status()
-                self._last_request = loop.time()
-            except httpx.HTTPError as exc:
+                results = [
+                    GeocodeResult(
+                        lat=float(item["lat"]), lon=float(item["lon"]),
+                        label=item.get("display_name", query),
+                        place_id=str(item.get("place_id", "")) or None,
+                        category=item.get("type"),
+                    )
+                    for item in response.json()
+                ]
+            except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
                 raise ProviderError("Geocoding provider is temporarily unavailable") from exc
-        results = [
-            GeocodeResult(
-                lat=float(item["lat"]), lon=float(item["lon"]),
-                label=item.get("display_name", query),
-                place_id=str(item.get("place_id", "")) or None,
-                category=item.get("type"),
-            )
-            for item in response.json()
-        ]
+            finally:
+                # Failed requests count against the rate limit too.
+                self._last_request = loop.time()
+        if len(self._cache) >= 500:
+            self._cache.pop(next(iter(self._cache)))
         self._cache[key] = results
         return results
 
@@ -62,7 +66,8 @@ class ValhallaRouter:
 
     @staticmethod
     def _date_time(departure: str | None) -> dict[str, Any]:
-        return {"type": 1, "value": departure} if departure else {"type": 0}
+        # Valhalla expects YYYY-MM-DDTHH:MM, without seconds or offset.
+        return {"type": 1, "value": departure[:16]} if departure else {"type": 0}
 
     async def _post(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
         try:
@@ -92,12 +97,16 @@ class ValhallaRouter:
         if avoid_tolls:
             payload["costing_options"] = {"auto": {"exclude_tolls": True}}
         data = await self._post("route", payload)
-        trip = data["trip"]
-        summary = trip["summary"]
-        coordinates = [[lon, lat] for lat, lon in polyline.decode(trip["legs"][0]["shape"], precision=6)]
+        try:
+            trip = data["trip"]
+            summary = trip["summary"]
+            coordinates = [[lon, lat] for lat, lon in polyline.decode(trip["legs"][0]["shape"], precision=6)]
+            distance, duration = float(summary["length"]), float(summary["time"])
+        except (KeyError, IndexError, TypeError, ValueError) as exc:
+            raise ProviderError("Routing provider returned an invalid route") from exc
         return RouteLeg(
-            distance_km=float(summary["length"]),
-            duration_seconds=float(summary["time"]),
+            distance_km=distance,
+            duration_seconds=duration,
             geometry={"type": "LineString", "coordinates": coordinates},
             summary="Driving route",
         )
@@ -236,7 +245,7 @@ class OverpassPlaces:
             raise ProviderError("Places provider is temporarily unavailable") from exc
 
         results: list[PlaceResult] = []
-        for element in elements[:300]:
+        for element in elements:
             tags = element.get("tags", {})
             center = element.get("center", {})
             lat, lon = element.get("lat", center.get("lat")), element.get("lon", center.get("lon"))

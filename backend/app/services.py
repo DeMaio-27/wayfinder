@@ -1,3 +1,5 @@
+from math import cos, radians
+
 from app.providers.base import Geocoder, PlaceProvider, Router
 from app.schemas import (
     Coordinate, GeocodeResult, IsochroneRequest, PlaceResult,
@@ -60,8 +62,17 @@ class WayfinderService:
         raw_candidates = await self.places.search(origin, request.categories, radius_m)
         # Interleave categories before the matrix call so dense categories cannot
         # consume the entire candidate budget and starve the others.
+        # Keep the nearest ones first (approximate straight-line distance).
+        lon_scale = cos(radians(origin.lat))
+
+        def proximity(place: PlaceResult) -> float:
+            return (place.lat - origin.lat) ** 2 + ((place.lon - origin.lon) * lon_scale) ** 2
+
         buckets = {
-            category: [place for place in raw_candidates if place.category == category]
+            category: sorted(
+                (place for place in raw_candidates if place.category == category),
+                key=proximity,
+            )
             for category in request.categories
         }
         candidates = []

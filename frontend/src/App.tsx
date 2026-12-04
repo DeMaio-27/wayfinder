@@ -105,7 +105,7 @@ export default function App() {
         <p className="sidebar-footnote">{notice}. Community OSM endpoints are rate-limited and intended for development/testing.</p>
       </aside>
       <section className="map-panel" aria-label="Interactive map">
-        <div className="map-topline"><div><span className="live-pill"><span/> CONNECTED</span><span className="map-caption">{mode==="explore"?"Reachable area":mode==="search"?"Places by travel time":"Route preview"}</span></div><button className="map-action" onClick={()=>{setOrigin("Rome, Italy");setOriginPoint(rome);setIsochrone(null);setPlaces([]);setDirections(null);}}>Reset view ↗</button></div>
+        <div className="map-topline"><div><span className="live-pill"><span/> CONNECTED</span><span className="map-caption">{mode==="explore"?"Reachable area":mode==="search"?"Places by travel time":"Route preview"}</span></div><button className="map-action" onClick={()=>{setOrigin("Rome, Italy");setOriginPoint(rome);mapRef.current?.flyTo({center:[rome.lon,rome.lat],zoom:11});setIsochrone(null);setPlaces([]);setDirections(null);}}>Reset view ↗</button></div>
         <Map ref={mapRef} key={`${originPoint.lat}-${originPoint.lon}`} initialViewState={{longitude:originPoint.lon,latitude:originPoint.lat,zoom:11}} mapStyle="https://tiles.openfreemap.org/styles/bright" style={{width:"100%",height:"100%"}}>
           <NavigationControl position="bottom-right"/>
           <Marker longitude={originPoint.lon} latitude={originPoint.lat} anchor="bottom"><div className="origin-marker"><span/></div></Marker>
