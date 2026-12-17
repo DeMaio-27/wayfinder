@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -41,12 +41,8 @@ class RouteResponse(BaseModel):
 
 class IsochroneRequest(BaseModel):
     origin: str | Coordinate
-    contours_minutes: list[int] = Field(default_factory=lambda: [15, 30, 45, 60], min_length=1, max_length=4)
+    contours_minutes: list[Annotated[int, Field(ge=1, le=120)]] = Field(default_factory=lambda: [15, 30, 45, 60], min_length=1, max_length=4)
     departure: datetime | None = None
-
-    @classmethod
-    def validate_contours(cls, values):
-        return values
 
 
 class PlaceSearchRequest(BaseModel):

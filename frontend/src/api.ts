@@ -6,7 +6,7 @@ export type Directions = { outbound: RouteLeg; return_leg: RouteLeg | null; tota
 export type GeocodeResult = Coordinate & { label: string };
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, { ...init, headers: { "Content-Type": "application/json", ...init?.headers } });
-  if (!response.ok) { const body = await response.json().catch(() => null); throw new Error(body?.detail ?? `Request failed (${response.status})`); }
+  if (!response.ok) { const body = await response.json().catch(() => null); throw new Error(typeof body?.detail === "string" ? body.detail : `Request failed (${response.status})`); }
   return response.json() as Promise<T>;
 }
 export const geocode = (query: string) => request<GeocodeResult[]>(`/api/geocode?q=${encodeURIComponent(query)}`);
