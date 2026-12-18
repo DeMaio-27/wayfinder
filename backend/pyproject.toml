@@ -14,3 +14,8 @@ select = ["E", "F", "W", "I", "B", "UP", "ASYNC"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
+filterwarnings = [
+    # Raised by Starlette's own TestClient about its httpx backend, not by Wayfinder code.
+    # Matched by message, so it also works with Starlette versions that lack the warning class.
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated",
+]
