@@ -2,8 +2,13 @@ from math import cos, radians
 
 from app.providers.base import Geocoder, PlaceProvider, Router
 from app.schemas import (
-    Coordinate, GeocodeResult, IsochroneRequest, PlaceResult,
-    PlaceSearchRequest, RouteRequest, RouteResponse,
+    Coordinate,
+    GeocodeResult,
+    IsochroneRequest,
+    PlaceResult,
+    PlaceSearchRequest,
+    RouteRequest,
+    RouteResponse,
 )
 
 
@@ -96,7 +101,9 @@ class WayfinderService:
             if request.round_trip else [(0.0, 0.0)] * len(candidates)
         )
         ranked: dict[str, list[PlaceResult]] = {category: [] for category in request.categories}
-        for place, (duration, distance), (return_duration, return_distance) in zip(candidates, matrix, return_matrix):
+        for place, (duration, distance), (return_duration, return_distance) in zip(
+            candidates, matrix, return_matrix, strict=True,
+        ):
             total_duration = duration + return_duration
             total_distance = distance + return_distance
             if duration == float("inf") or return_duration == float("inf") or total_duration > request.max_minutes * 60:

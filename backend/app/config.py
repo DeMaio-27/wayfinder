@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     geocoder_base_url: str = "https://nominatim.openstreetmap.org"
     router_base_url: str = "https://valhalla1.openstreetmap.de"
     overpass_base_url: str = "https://maps.vk.com/osm/tools/overpass/api/interpreter"
-    wayfinder_user_agent: str = "Wayfinder/0.2 (development)"
+    wayfinder_user_agent: str = "Wayfinder/1.0 (development)"
     provider_timeout_seconds: float = 20.0
 
     model_config = SettingsConfigDict(

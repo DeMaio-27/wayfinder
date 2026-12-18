@@ -16,28 +16,41 @@ jobs:
         with:
           node-version: 20
           cache: npm
-          cache-dependency-path: frontend/package.json
-      - name: Install dependencies
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies from the lockfile
         working-directory: frontend
-        run: npm install
-      - name: Build
+        run: npm ci
+      - name: Type-check and build
         working-directory: frontend
         run: npm run build
 
   backend:
-    name: Backend syntax check
+    name: Backend lint and tests
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
-      - name: Install backend dependencies
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - name: Install dependencies
         working-directory: backend
-        run: pip install -r requirements.txt
-      - name: Compile Python modules
+        run: pip install -r requirements-dev.txt
+      - name: Lint (ruff)
         working-directory: backend
-        run: python -m compileall -q app
-      - name: Import FastAPI application
+        run: ruff check .
+      - name: Run tests (no network, providers are mocked)
         working-directory: backend
-        run: python -c "from app.main import app; print(app.title)"
+        run: pytest
+
+  docker:
+    name: Docker images build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the backend and frontend images
+        run: docker compose build

@@ -125,8 +125,18 @@ class ValhallaRouter:
             "date_time": self._date_time(departure),
         }
         data = await self._post("sources_to_targets", payload)
+        try:
+            return self._matrix_values(data["sources_to_targets"][0], len(destinations))
+        except (KeyError, IndexError, TypeError, ValueError, AttributeError) as exc:
+            raise ProviderError("Routing provider returned an invalid matrix") from exc
+
+    @staticmethod
+    def _matrix_values(items: list[dict[str, Any]], expected: int) -> list[tuple[float, float]]:
+        """Convert Valhalla matrix cells to (seconds, km); unreachable cells become infinity."""
+        if len(items) != expected:
+            raise ValueError(f"expected {expected} matrix cells, got {len(items)}")
         results = []
-        for item in data["sources_to_targets"][0]:
+        for item in items:
             if item.get("time") is None or item.get("distance") is None:
                 results.append((float("inf"), float("inf")))
             else:
@@ -147,14 +157,10 @@ class ValhallaRouter:
             "date_time": self._date_time(departure),
         }
         data = await self._post("sources_to_targets", payload)
-        results = []
-        for row in data["sources_to_targets"]:
-            item = row[0]
-            if item.get("time") is None or item.get("distance") is None:
-                results.append((float("inf"), float("inf")))
-            else:
-                results.append((float(item["time"]), float(item["distance"])))
-        return results
+        try:
+            return self._matrix_values([row[0] for row in data["sources_to_targets"]], len(origins))
+        except (KeyError, IndexError, TypeError, ValueError, AttributeError) as exc:
+            raise ProviderError("Routing provider returned an invalid matrix") from exc
 
     async def isochrone(
         self, origin: Coordinate, contours_minutes: list[int], *,
@@ -264,13 +270,18 @@ class OverpassPlaces:
                 tags.get("addr:street"), tags.get("addr:housenumber"),
                 tags.get("addr:postcode"), tags.get("addr:city"),
             ]
-            results.append(PlaceResult(
-                lat=float(lat), lon=float(lon),
-                osm_type=element["type"], osm_id=int(element["id"]),
-                name=name, category=category,
-                address=" ".join(part for part in address_parts if part) or None,
-                distance_km=0, duration_seconds=0,
-                opening_hours=tags.get("opening_hours"),
-                tags={str(k): str(v) for k, v in tags.items()},
-            ))
+            try:
+                place = PlaceResult(
+                    lat=float(lat), lon=float(lon),
+                    osm_type=element["type"], osm_id=int(element["id"]),
+                    name=name, category=category,
+                    address=" ".join(part for part in address_parts if part) or None,
+                    distance_km=0, duration_seconds=0,
+                    opening_hours=tags.get("opening_hours"),
+                    tags={str(k): str(v) for k, v in tags.items()},
+                )
+            except (KeyError, TypeError, ValueError):
+                # Skip a single malformed element instead of failing the whole search.
+                continue
+            results.append(place)
         return results

@@ -5,6 +5,7 @@
 Wayfinder is a time-first geographic discovery and route-planning web application. Instead of asking only *“what is nearby?”*, it helps answer *“what can I reach within the time I have?”*
 
 [![CI](https://github.com/DeMaio-27/wayfinder/actions/workflows/ci.yml/badge.svg)](https://github.com/DeMaio-27/wayfinder/actions/workflows/ci.yml)
+[![release](https://img.shields.io/github/v/release/DeMaio-27/wayfinder)](https://github.com/DeMaio-27/wayfinder/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 ## Application preview
@@ -38,7 +39,8 @@ The interface supports typed origins, browser geolocation, scheduled departure i
 - **Geocoding:** OpenStreetMap Nominatim
 - **Routing and isochrones:** Valhalla
 - **Points of interest:** Overpass API
-- **Automation:** GitHub Actions
+- **Quality:** pytest, respx (mocked HTTP), Ruff
+- **Automation:** GitHub Actions, Docker Compose
 
 ## Architecture
 
@@ -58,6 +60,18 @@ flowchart LR
 ```
 
 ## Getting started
+
+### Quick start with Docker
+
+With Docker installed, from the repository root:
+
+```bash
+docker compose up --build
+```
+
+Open [http://localhost:8080](http://localhost:8080) for the app and [http://localhost:8000/docs](http://localhost:8000/docs) for the API documentation. The public OpenStreetMap services ask clients to identify themselves: set `WAYFINDER_USER_AGENT` (for example `Wayfinder/1.0 (you@example.com)`) in your shell or in a `.env` file next to `docker-compose.yml`.
+
+To run the backend and frontend without Docker, follow the steps below.
 
 ### Prerequisites
 
@@ -138,7 +152,18 @@ Open the local URL printed by Vite (normally [http://localhost:5173](http://loca
 - Nominatim request serialization and in-process caching to respect public endpoint usage limits.
 - Retry handling for transient Overpass errors.
 - Environment-based provider configuration and backend-only provider requests.
-- CI workflow that builds the frontend and checks Python compilation and FastAPI import.
+- 45 automated backend tests that never touch the network: the service layer runs on in-memory fake providers, the OSM adapters on mocked HTTP responses (success, malformed bodies, retries, rate limits) and the API through FastAPI's test client.
+- Malformed provider responses become clean `502` errors instead of server crashes.
+- CI on every push: Ruff and pytest on Python 3.11 and 3.12, a lockfile-based frontend build and a Docker image build.
+
+## Running the tests
+
+```bash
+cd backend
+pip install -r requirements-dev.txt
+ruff check .
+pytest
+```
 
 ## Current limitations
 
@@ -150,7 +175,8 @@ Wayfinder is a portfolio project and development prototype, not a production nav
 - Explore is currently capped at 60 minutes by the configured public Valhalla instance.
 - POI coverage, addresses and opening hours depend on OpenStreetMap data and may be incomplete.
 - Directions currently handles one destination per request; multi-destination comparison is not implemented.
-- Authentication, cloud-saved searches, automated integration tests and production deployment are not implemented.
+- Authentication, cloud-saved searches, end-to-end tests against the live providers and production deployment are not implemented.
+- Routing is by car only.
 
 See [provider notes](docs/PROVIDERS.md) for operational constraints and [technical decisions](docs/TECHNICAL_DECISIONS.md) for design rationale.
 

@@ -1,0 +1,16 @@
+[project]
+name = "wayfinder-api"
+version = "1.0.0"
+description = "Time-first geographic discovery and route-planning API"
+requires-python = ">=3.11"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "ASYNC"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
