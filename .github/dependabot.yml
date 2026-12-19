@@ -16,6 +16,9 @@ updates:
       # React and its type definitions must move together.
       react:
         patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
+      # Each @vitejs/plugin-react major supports only specific Vite majors.
+      vite:
+        patterns: ["vite", "@vitejs/*"]
 
   - package-ecosystem: github-actions
     directory: /
