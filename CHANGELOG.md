@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.0 – 2026-12-19
+
+Final release. The project is complete and no longer under active development.
+
+### Changed
+- Frontend dependencies upgraded: Vite 8, @vitejs/plugin-react 6, TypeScript 7, MapLibre GL 6.
+- Backend dependencies upgraded to their current versions (FastAPI, Uvicorn, httpx, pydantic-settings, polyline, pytest, respx, Ruff).
+- GitHub Actions upgraded to v7.
+- MapLibre GL is built into its own chunk again, cached separately from the app code.
+- Automated dependency updates (Dependabot) removed.
+
+### Fixed
+- The map stayed blank with MapLibre GL 6: its rendering worker could not be found once Vite bundled the library. The worker URL is now set explicitly, in development and in the production build.
+
 ## 1.0.0 – 2026-12-18
 
 First stable release of the MVP.

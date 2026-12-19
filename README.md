@@ -7,6 +7,9 @@ Wayfinder is a time-first geographic discovery and route-planning web applicatio
 [![CI](https://github.com/DeMaio-27/wayfinder/actions/workflows/ci.yml/badge.svg)](https://github.com/DeMaio-27/wayfinder/actions/workflows/ci.yml)
 [![release](https://img.shields.io/github/v/release/DeMaio-27/wayfinder)](https://github.com/DeMaio-27/wayfinder/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+![status: complete](https://img.shields.io/badge/status-complete-blue)
+
+> **Project status: complete.** Version 1.1 is the final release of this portfolio project. The MVP scope is fully implemented, tested and documented, and the project is no longer under active development. Issues and pull requests are not monitored.
 
 ## Application preview
 
@@ -69,7 +72,7 @@ With Docker installed, from the repository root:
 docker compose up --build
 ```
 
-Open [http://localhost:8080](http://localhost:8080) for the app and [http://localhost:8000/docs](http://localhost:8000/docs) for the API documentation. The public OpenStreetMap services ask clients to identify themselves: set `WAYFINDER_USER_AGENT` (for example `Wayfinder/1.0 (you@example.com)`) in your shell or in a `.env` file next to `docker-compose.yml`.
+Open [http://localhost:8080](http://localhost:8080) for the app and [http://localhost:8000/docs](http://localhost:8000/docs) for the API documentation. The public OpenStreetMap services ask clients to identify themselves: set `WAYFINDER_USER_AGENT` (for example `Wayfinder/1.1 (you@example.com)`) in your shell or in a `.env` file next to `docker-compose.yml`.
 
 To run the backend and frontend without Docker, follow the steps below.
 

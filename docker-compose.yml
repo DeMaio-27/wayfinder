@@ -9,7 +9,7 @@ services:
       APP_ENV: docker
       CORS_ORIGINS: http://localhost:8080,http://127.0.0.1:8080
       # Public OSM services ask for a contact: set it in your shell or in a .env file next to this one.
-      WAYFINDER_USER_AGENT: ${WAYFINDER_USER_AGENT:-Wayfinder/1.0 (local docker)}
+      WAYFINDER_USER_AGENT: ${WAYFINDER_USER_AGENT:-Wayfinder/1.1 (local docker)}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"]
       interval: 10s

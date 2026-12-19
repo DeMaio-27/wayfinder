@@ -1,6 +1,6 @@
 [project]
 name = "wayfinder-api"
-version = "1.0.0"
+version = "1.1.0"
 description = "Time-first geographic discovery and route-planning API"
 requires-python = ">=3.11"
 
